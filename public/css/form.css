@@ -61,8 +61,9 @@
 .fabmenu-item .icon { flex: 0 0 auto; color: var(--text-3); }
 .fabmenu-item:hover .icon { color: var(--text-2); }
 
-/* 隨手記：一個文字框加一顆送出鍵，只寫碎片（v3 §4.3）。沒有標題、沒有型別、
-   沒有標籤、沒有連結——憑空記一句話如果需要一次型別決策，它就輸給 Discord。 */
+/* 隨手記：一個文字框、一個標籤欄加一顆送出鍵，只寫碎片（v3 §4.3）。沒有標題、
+   沒有型別、沒有連結——憑空記一句話如果需要一次型別決策，它就輸給 Discord。
+   標籤欄是選填（v3.3 §12），空著不多一個決策。 */
 .quick { width: min(var(--quick-w), calc(100vw - var(--sp-7))); padding: var(--sp-3); }
 /* 標題那一排：左邊是這是什麼，右邊是「這一則不只一句話」的出口。 */
 .quickhead {
@@ -92,6 +93,28 @@
   /* 跟著游標捲時留下內距，同下方的 .field textarea（v3.3 §11.1）。 */
   scroll-padding-block: var(--sp-2);
 }
+/* 標籤欄：名字跟欄位排在同一行。完整表單那樣名字自成一行，會讓浮層又高一截。 */
+.quicktags {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-2);
+}
+.quicktags > span { flex: none; font-size: var(--fs-1); color: var(--text-2); }
+.quicktags input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--surface-raised);
+  color: inherit;
+}
+/* 隨手記貼在 ＋ 正上方、靠著畫面下緣，推薦面板往下開會蓋住按鈕或跑出畫面，
+   所以往上開，蓋在文字框上——選標籤的時候用不到文字框。 */
+.quicktags .tagpicker { top: auto; bottom: 100%; margin-top: 0; margin-bottom: var(--sp-1); }
 .quick .primary { width: 100%; }
 
 /* ---------------------------------------------------------- 表單 */

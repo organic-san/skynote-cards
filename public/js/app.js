@@ -42,6 +42,19 @@
     if (fabmenu && !fabmenu.hidden && !fabmenu.contains(ev.target)) setMenu(false);
   });
 
+  // 隨手記的標籤欄按 Enter 是「記為碎片」。不攔的話，瀏覽器的隱式送出會按下
+  // 這張表單的第一顆送出鍵——「展開」在標題那一排，文件順序排在前面。
+  // 選字中的 Enter 是在確認輸入法的字，不送出。
+  var quicksubmit = document.getElementById('quicksubmit');
+  var quicktags = quicksubmit && quicksubmit.form.querySelector('input[name=tags]');
+  if (quicktags) {
+    quicktags.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
+      ev.preventDefault();
+      quicksubmit.click();
+    });
+  }
+
   // 環境面板（popover）開著時，Esc 只關它——瀏覽器自己會關，側欄與選單留著。
   // 事件送到這裡的時候它還開著：瀏覽器在事件跑完之後才關。
   var envpanel = document.getElementById('envpanel');
