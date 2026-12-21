@@ -191,9 +191,8 @@
   <% }) %>
 </div>
 <% } else { %>
-<%/* 其他地方：隨手記。一個文字框加一個送出鍵，只寫碎片（v3 §4.3）。
-      要記成思考或產出就按「展開」，在完整表單上選：思考需要標籤（R11），
-      標籤欄在那裡。寫進目前所在的環境（v3.1）。 */%>
+<%/* 其他地方：隨手記。一個文字框、一個標籤欄加一個送出鍵，只寫碎片（v3 §4.3）。
+      要記成思考或產出就按「展開」，在完整表單上選。寫進目前所在的環境（v3.1）。 */%>
 <%
   /* 槽名由伺服器算好（見 routes 的 shell）：帶著環境與 ?tag= 篩選，
      切換環境或標籤等於換一張表單，兩份草稿不該互相覆蓋。 */
@@ -207,8 +206,7 @@
        用 form= 掛回底下那張表單，所以它人在表單外面，送出的仍是同一份內容。 */%>
   <%/* 展開按鈕掛回底下的隨手記表單送出（form=quickform）。 */%>
   <p class="quickhead">
-    <%/* 篩選生效時說出記的是哪一堆。標籤在「展開」之後可以自由改動，
-         不鎖定——篩選只是你此刻在看哪一堆，不是對這張新卡的承諾。 */%>
+    <%/* 篩選生效時說出記的是哪一堆。 */%>
     <span>隨手記<% if (it.tag) { %> · #<%= it.tag %><% } %></span>
     <button type="submit" class="textbtn quickexpand" form="quickform"
             name="expand" value="1" formnovalidate>
@@ -219,12 +217,22 @@
     <%/* 槽名跟著送出去，伺服器原樣掛回導向的 ?d=——建立成功才清除，
          驗證失敗那條路不會經過導向，草稿因此自動留著。 */%>
     <input type="hidden" name="draft_scope" value="<%= quickScope %>">
-    <% if (it.tag) { %><input type="hidden" name="tags" value="<%= it.tag %>"><% } %>
+    <%/* 記完回到哪一份篩選。標籤欄可以改，所以這件事另外傳（見 routes 的 /quick）。 */%>
+    <% if (it.tag) { %><input type="hidden" name="from_tag" value="<%= it.tag %>"><% } %>
     <textarea name="body" rows="5" spellcheck="false" placeholder="現在想到什麼" autofocus></textarea>
+    <%/* 標籤欄（v3.3 §12）：碎片也要歸得進一堆。選填，跟完整表單同一套推薦面板
+         （js/tags.js）。篩選生效時預先填好那個標籤，但不鎖定，可以刪。 */%>
+    <label class="quicktags" data-tags='<%= JSON.stringify(it.quicktags || []) %>'>
+      <span>標籤</span>
+      <input type="text" name="tags" autocomplete="off" placeholder="用空白分隔"
+             value="<%= it.tag || '' %>">
+      <div class="picker tagpicker"></div>
+    </label>
     <%/* U18（「將存為什麼」）撤回：只會存成碎片，沒有要顯示的判斷。 */%>
     <button type="submit" class="primary" id="quicksubmit">記為碎片</button>
   </form>
 </div>
+<script src="<%= it.asset('/static/js/tags.js') %>" defer></script>
 <% } %>
 <% } %>
 

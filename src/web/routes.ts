@@ -293,6 +293,11 @@ export function registerRoutes(
     // v3 §5：在一覽裡找方向的時候，主題（標籤）是入口；讀卡、寫卡的時候，
     // 要連到哪一張才是問題——看一眼名字就知道，不必每次都打字搜尋。
     const sideCards = opts.side === 'cards';
+    // 隨手記出現在 fab 開著、又不是卡片頁動作選單的地方（見 layout.eta）。
+    const quick = opts.fab !== false && !opts.fab?.actions;
+    // 側欄的標籤跟表單的推薦是同一份：最近使用排前面、不列鎖定的，以這個環境為界。
+    const suggestions =
+      !sideCards || quick ? lists.tagSuggestions(index, lockedTags(config.corpusPath), env) : [];
     return renderPage(view, { ...data, base, env }, {
       ...opts,
       base,
@@ -306,10 +311,8 @@ export function registerRoutes(
       // ?tag= 篩選生效時，隨手記記的就是那一堆底下的東西。槽名也跟著分開：
       // 切換標籤等於換一張表單，兩份草稿不該互相覆蓋。
       quickScope: envScope(opts.tag ? `quick:tag:${opts.tag}` : 'quick', env),
-      // 標籤跟表單的推薦是同一份：最近使用排前面、不列鎖定的，以這個環境為界。
-      sidetags: sideCards
-        ? undefined
-        : lists.tagSuggestions(index, lockedTags(config.corpusPath), env).map((t) => t.tag),
+      quicktags: quick ? suggestions : undefined,
+      sidetags: sideCards ? undefined : suggestions.map((t) => t.tag),
       recent: sideCards
         ? lists.recent(index, env).map((r) => ({ id: r.id, title: r.title, type: r.type }))
         : undefined,
@@ -687,10 +690,9 @@ export function registerRoutes(
   /**
    * 右下浮動按鈕：隨手記。
    *
-   * 一個文字框加一個送出鍵，**只寫碎片**（v3 §4.3）。沒有型別選單、沒有標籤欄、
-   * 沒有連結。要記成思考或產出就按「展開」進完整表單——R11 要的標籤欄在那裡，
-   * 所以 R11 不必在這裡另外處理，入口的意圖也只有一個。
-   * 寫進目前所在的環境（v3.1）：網址決定。
+   * 一個文字框、一個標籤欄加一個送出鍵，**只寫碎片**（v3 §4.3）。沒有型別選單、
+   * 沒有連結。要記成思考或產出就按「展開」進完整表單。R11 只管思考，
+   * 所以這裡的標籤欄是選填，空著照樣記得成。寫進目前所在的環境（v3.1）：網址決定。
    *
    * 這條路徑刻意跟 /new 分開：把外面的東西收進來，和把腦袋裡的東西倒出來，
    * 是截然不同的兩種動機，共用一顆按鈕會讓兩邊都變鈍。
@@ -698,13 +700,16 @@ export function registerRoutes(
   scoped('POST', '/quick', async (req, reply, env) => {
     const b = (req.body ?? {}) as Record<string, unknown>;
     /*
-      首頁 `?tag=` 篩選生效時，隨手記那張表單帶著那個標籤（見 layout.eta）。
-
-      在一堆同標籤的卡片裡看到什麼想記下來，那一則幾乎必然屬於同一堆；
-      要使用者記完再回頭補標籤，是把一個已經知道的答案再問一次。
-      帶進來的標籤**不鎖定**——篩選只是你此刻在看哪一堆，不是對這張新卡的承諾。
+      標籤欄（v3.3 §12）。首頁 `?tag=` 篩選生效時，那個標籤預先填在欄裡（見 layout.eta）：
+      在一堆同標籤的卡片裡看到什麼想記下來，那一則幾乎必然屬於同一堆。
+      填進去的**不鎖定**，可以刪——篩選只是你此刻在看哪一堆，不是對這張新卡的承諾。
     */
     const tags = splitTags(String(b.tags ?? ''));
+    /*
+      記完回哪裡，看的是送出時在看哪一份篩選（from_tag），不是標籤欄。
+      標籤欄能自己打字之後，在首頁隨手標一個 #讀書，不代表要被帶去 ?tag=讀書。
+    */
+    const fromTag = splitTags(String(b.from_tag ?? ''))[0];
     const draftScope = safeScope(b.draft_scope);
 
     /*
@@ -755,10 +760,9 @@ export function registerRoutes(
       );
     }
     const { id } = result.card;
-    // tags 只有一個來源：篩選生效時隨手記表單上的那個 hidden 欄位（見 layout.eta）。
-    // 所以它有值就代表「剛才在看某個標籤」，記完要回到那裡。
+    // 剛才在看某個標籤，記完就回到那裡：連著記好幾則是典型用法。
     const base = envBase(env);
-    const home = tags[0] === undefined ? `${base}/` : `${base}/?tag=${encodeURIComponent(tags[0])}`;
+    const home = fromTag === undefined ? `${base}/` : `${base}/?tag=${encodeURIComponent(fromTag)}`;
     const location = afterCreate(result.card.type, id, home, undefined, draftScope);
     if (wantsJson(req)) {
       return reply.code(302).header('location', location).send({ ok: true, id });

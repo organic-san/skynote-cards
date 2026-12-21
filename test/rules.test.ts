@@ -862,17 +862,18 @@ describe('介面', () => {
     assert.ok(!res.body.includes('# 小標'), 'markdown 記號不該漏出來');
   });
 
-  test('時間軸右下是隨手記，一個文字框加一顆送出鍵', async () => {
+  test('時間軸右下是隨手記，一個文字框、一個標籤欄加一顆送出鍵', async () => {
     const h = await fresh();
     const res = await h.app.fastify.inject('/');
     assert.ok(res.body.includes('action="/quick"'), '右下應該是隨手記');
-    // 沒有型別選單、沒有標題、沒有標籤、沒有連結——那是這條路徑存在的理由。
+    // 沒有型別選單、沒有標題、沒有連結——那是這條路徑存在的理由。
     // 標題欄是 v3 §4.3 拿掉的：隨手記只寫碎片，思考一律展開成完整表單。
     const quick = res.body.slice(res.body.indexOf('class="quick"'));
     assert.ok(quick.includes('name="body"'));
     assert.ok(!quick.includes('name="title"'), '隨手記不該有標題欄');
     assert.ok(!quick.includes('name="type"'), '隨手記不該有型別選擇');
-    assert.ok(!quick.includes('name="tags"'), '隨手記不該有標籤');
+    // v3.3 §12：碎片也要歸得進一堆。選填，沒有篩選時是空的。
+    assert.match(quick, /<input type="text" name="tags" autocomplete="off" placeholder="用空白分隔"\s+value="">/);
     assert.ok(!quick.includes('name="link_rel"'), '隨手記不該有連結');
     // U18 撤回：只會存成碎片，送出鈕不必再跟著標題換字。
     assert.match(quick, /id="quicksubmit">記為碎片<\/button>/);
@@ -2810,16 +2811,19 @@ describe('手動空白連結列的預設關係', () => {
 });
 
 describe('隨手記繼承當前的標籤篩選', () => {
-  test('說出記的是哪一堆，送出時帶上，記完回到同一份篩選', async () => {
+  test('說出記的是哪一堆，標籤欄預先填好，記完回到同一份篩選', async () => {
     const h = await fresh();
     const page = (await h.app.fastify.inject('/?tag=' + encodeURIComponent('世界觀'))).body;
     assert.ok(page.includes('隨手記 · #世界觀'));
-    assert.ok(page.includes('<input type="hidden" name="tags" value="世界觀">'));
+    // v3.3 §12：填在看得見的欄位裡，不鎖定——篩選只是你此刻在看哪一堆。
+    assert.match(page, /<input type="text" name="tags" autocomplete="off" placeholder="用空白分隔"\s+value="世界觀">/);
+    assert.ok(page.includes('<input type="hidden" name="from_tag" value="世界觀">'));
+    assert.ok(!page.includes('<input type="hidden" name="tags"'), '標籤不再藏起來');
 
     const res = await h.app.fastify.inject({
       method: 'POST',
       url: '/quick',
-      payload: { body: '在那一堆底下記的', tags: '世界觀' },
+      payload: { body: '在那一堆底下記的', tags: '世界觀', from_tag: '世界觀' },
     });
     assert.equal(res.statusCode, 302);
     assert.match(

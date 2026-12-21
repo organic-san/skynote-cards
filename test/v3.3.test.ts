@@ -662,3 +662,67 @@ describe('§11.3 站內的完整網址留在 Ferdium 裡', () => {
     );
   });
 });
+
+// ---------------------------------------------------------------- §12
+
+describe('§12 隨手記的標籤欄', () => {
+  test('標籤欄打的標籤存進碎片；記完回哪裡看篩選，不看標籤欄', async () => {
+    const h = await fresh();
+    const post = async (payload: Record<string, string>) => {
+      const res = await h.app.fastify.inject({
+        method: 'POST',
+        url: '/quick',
+        payload,
+        headers: { accept: 'application/json' },
+      });
+      assert.equal(res.statusCode, 302);
+      return { id: (res.json() as { id: string }).id, location: String(res.headers.location) };
+    };
+
+    // 在首頁隨手標了兩個標籤：存進去，但不該被帶去 ?tag=讀書。
+    const plain = await post({ body: '在首頁記的', tags: '讀書 計畫' });
+    assert.deepEqual(h.app.index.getCard(plain.id)?.tags, ['讀書', '計畫']);
+    assert.equal(h.app.index.getCard(plain.id)?.type, 'fleeting');
+    assert.equal(plain.location, '/');
+
+    // 在篩選裡把預先填的標籤換掉：存的是欄位裡的，回的是原本那份篩選。
+    const swapped = await post({ body: '換了標籤', tags: '別的', from_tag: '世界觀' });
+    assert.deepEqual(h.app.index.getCard(swapped.id)?.tags, ['別的']);
+    assert.equal(swapped.location, `/?tag=${encodeURIComponent('世界觀')}`);
+
+    // 把預先填的刪光也記得成：R11 只管思考。
+    const bare = await post({ body: '不要標籤', tags: '', from_tag: '世界觀' });
+    assert.deepEqual(h.app.index.getCard(bare.id)?.tags, []);
+  });
+
+  test('推薦跟完整表單同一份；卡片頁沒有隨手記，也就不載', async () => {
+    const h = await fresh();
+    await createCard(h, { type: 'thinking', title: 'A', body: 'x', tags: ['世界觀'] });
+    const suggest = (html: string) =>
+      JSON.parse((/data-tags='([^']*)'/.exec(html)?.[1] ?? '').replaceAll('&quot;', '"')) as unknown;
+    const home = await get(h, '/');
+    const quick = home.slice(home.indexOf('class="quick"'));
+    assert.deepEqual(suggest(quick), suggest(await get(h, '/new')));
+    assert.deepEqual(suggest(quick), [{ tag: '世界觀', n: 1 }]);
+    assert.match(home, /src="\/static\/js\/tags\.js[^"]*"/);
+
+    // 卡片頁的右下是動作選單。
+    const id = await createCard(h, { type: 'fleeting', title: '一句話' });
+    const card = await get(h, `/c/${id}`);
+    assert.ok(!card.includes('class="quicktags"'));
+    assert.ok(!card.includes('/static/js/tags.js'));
+  });
+
+  test('標籤欄的 Enter 是記為碎片；推薦面板往上開，只在游標在欄位裡時開', () => {
+    // 隱式送出會按下文件順序的第一顆送出鍵，那是標題那一排的「展開」。
+    assert.match(
+      js('app'),
+      /quicktags\.addEventListener\('keydown'[\s\S]*?ev\.isComposing[\s\S]*?quicksubmit\.click\(\)/,
+    );
+    assert.match(css('form'), /\.quicktags \.tagpicker \{[^}]*bottom: 100%;/);
+    // 草稿還原也會送 input 事件，那時候游標不在欄位裡。
+    assert.match(js('tags'), /if \(document\.activeElement !== input\) \{ panel\.classList\.remove\('on'\); return; \}/);
+    // 完整表單與隨手記都掛得上。
+    assert.match(js('tags'), /document\.querySelectorAll\('\[data-tags\]'\)/);
+  });
+});
